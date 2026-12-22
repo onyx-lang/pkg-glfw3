@@ -28,13 +28,15 @@ main :: () {
 #define _EXPAND(...) __VA_ARGS__
 #define GLFW_HOOK(callback_name, c_args, wasm_args) \
     static wasm_func_t* __glfw_callback_##callback_name ; \
+    static wasm_trap_t* (*__fwd_##callback_name)(const wasm_func_t* wasm_func, const wasm_val_vec_t* args, wasm_val_vec_t* results) ; \
     static void __glfw_##callback_name (GLFWwindow *window, _EXPAND c_args) { \
         wasm_val_t args[] = { WASM_I64_VAL((unsigned long long) window), _EXPAND wasm_args }; \
         wasm_val_vec_t args_array = WASM_ARRAY_VEC(args); \
         wasm_val_vec_t results = WASM_EMPTY_VEC; \
-        runtime->wasm_func_call(__glfw_callback_##callback_name , &args_array, &results); \
+        (__fwd_##callback_name)(__glfw_callback_##callback_name , &args_array, &results); \
     } \
     ONYX_DEF(callback_name, (LONG, PTR, INT), ()) { \
+        __fwd_##callback_name = runtime->wasm_func_call; \
         GLFWwindow *window = (GLFWwindow *) params->data[0].of.i64; \
         char name[512]; \
         strncpy(name, ONYX_PTR(params->data[1].of.i32), params->data[2].of.i32); \
